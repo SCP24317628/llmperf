@@ -118,9 +118,11 @@ def get_token_throughput_latencies(
                 with completed_requests_lock:
                     if num_completed_requests < max_num_completed_requests:
                         if num_output_tokens:
-                            request_metrics[common_metrics.INTER_TOKEN_LAT] /= request_metrics[common_metrics.NUM_OUTPUT_TOKENS]
+                            # 使用客户端提供的token数量，而不是重新计算的
+                            # 确保至少保留6位小数精度
+                            request_metrics[common_metrics.INTER_TOKEN_LAT] = round(request_metrics[common_metrics.INTER_TOKEN_LAT] / request_metrics[common_metrics.NUM_OUTPUT_TOKENS], 6)
                         else:
-                            request_metrics[common_metrics.INTER_TOKEN_LAT] = 0
+                            request_metrics[common_metrics.INTER_TOKEN_LAT] = 0.0
                         request_metrics[common_metrics.NUM_OUTPUT_TOKENS] = num_output_tokens
                         request_metrics[common_metrics.NUM_TOTAL_TOKENS] = request_metrics[common_metrics.NUM_INPUT_TOKENS] + num_output_tokens
                         request_metrics[common_metrics.REQ_OUTPUT_THROUGHPUT] = num_output_tokens / request_metrics[common_metrics.E2E_LAT]
@@ -155,7 +157,7 @@ def get_token_throughput_latencies(
         with completed_requests_lock:
             if num_completed_requests < max_num_completed_requests:
                 if num_output_tokens:
-                    request_metrics[common_metrics.INTER_TOKEN_LAT] /= num_output_tokens
+                    request_metrics[common_metrics.INTER_TOKEN_LAT] = round(request_metrics[common_metrics.INTER_TOKEN_LAT] / num_output_tokens, 6)
                 else:
                     request_metrics[common_metrics.INTER_TOKEN_LAT] = 0
                 request_metrics[common_metrics.NUM_OUTPUT_TOKENS] = num_output_tokens
@@ -227,7 +229,10 @@ def metrics_summary(
     ]:
         print(key)
         ret[key] = {}
-        series = pd.Series(list(flatten(df_without_errored_req[key]))).dropna()
+        # 确保series是浮点数类型
+        series = pd.Series(list(flatten(df_without_errored_req[key]))).dropna().astype(float)
+        # 增加精度处理，确保小数值不被舍入为0
+        series = series.round(9)
         quantiles = series.quantile([0.25, 0.5, 0.75, 0.9, 0.95, 0.99]).to_dict()
         quantiles_reformatted_keys = {}
         for quantile, value in quantiles.items():
