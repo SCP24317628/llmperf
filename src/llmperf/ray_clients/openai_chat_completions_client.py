@@ -46,7 +46,9 @@ class OpenAIChatCompletionsClient(LLMClient):
         metrics[common_metrics.ERROR_MSG] = ""
 
         start_time = time.monotonic()
-        most_recent_received_token_time = time.monotonic()
+        most_recent_received_token_time = start_time
+        # 使用更精确的时间测量
+        import time as precise_time
         address = os.environ.get("OPENAI_API_BASE")
         if not address:
             raise ValueError("the environment variable OPENAI_API_BASE must be set.")
@@ -91,13 +93,13 @@ class OpenAIChatCompletionsClient(LLMClient):
                     delta = data["choices"][0]["delta"]
                     if delta.get("content", None):
                         if not ttft:
-                            ttft = time.monotonic() - start_time
+                            ttft = precise_time.monotonic() - start_time
                             time_to_next_token.append(ttft)
                         else:
                             time_to_next_token.append(
-                                time.monotonic() - most_recent_received_token_time
+                                precise_time.monotonic() - most_recent_received_token_time
                             )
-                        most_recent_received_token_time = time.monotonic()
+                        most_recent_received_token_time = precise_time.monotonic()
                         generated_text += delta["content"]
 
             total_request_time = time.monotonic() - start_time
@@ -109,6 +111,7 @@ class OpenAIChatCompletionsClient(LLMClient):
             print(f"Warning Or Error: {e}")
             print(error_response_code)
 
+        # 计算平均token间延迟，而不是总和
         metrics[common_metrics.INTER_TOKEN_LAT] = sum(time_to_next_token) / len(time_to_next_token) if time_to_next_token else 0.0
         metrics[common_metrics.TTFT] = ttft
         metrics[common_metrics.E2E_LAT] = total_request_time

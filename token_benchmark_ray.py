@@ -118,9 +118,9 @@ def get_token_throughput_latencies(
                 with completed_requests_lock:
                     if num_completed_requests < max_num_completed_requests:
                         if num_output_tokens:
-                            # 使用客户端提供的token数量，而不是重新计算的
-                            # 确保至少保留6位小数精度
-                            request_metrics[common_metrics.INTER_TOKEN_LAT] = round(request_metrics[common_metrics.INTER_TOKEN_LAT] / request_metrics[common_metrics.NUM_OUTPUT_TOKENS], 6)
+                            # 客户端已经计算了平均值，无需再次除法
+                            # 确保值被正确保留为浮点数
+                            request_metrics[common_metrics.INTER_TOKEN_LAT] = float(request_metrics[common_metrics.INTER_TOKEN_LAT])
                         else:
                             request_metrics[common_metrics.INTER_TOKEN_LAT] = 0.0
                         request_metrics[common_metrics.NUM_OUTPUT_TOKENS] = num_output_tokens
@@ -229,11 +229,10 @@ def metrics_summary(
     ]:
         print(key)
         ret[key] = {}
-        # 确保series是浮点数类型
-        series = pd.Series(list(flatten(df_without_errored_req[key]))).dropna().astype(float)
-        # 增加精度处理，确保小数值不被舍入为0
-        series = series.round(9)
-        quantiles = series.quantile([0.25, 0.5, 0.75, 0.9, 0.95, 0.99]).to_dict()
+        # 确保series是浮点数类型，并使用更高精度
+        series = pd.Series(list(flatten(df_without_errored_req[key]))).dropna().astype('float64')
+        # 增加精度输出，确保小值不会被舍入为0
+        quantiles = series.quantile([0.25, 0.5, 0.75, 0.9, 0.95, 0.99], interpolation='linear').to_dict()
         quantiles_reformatted_keys = {}
         for quantile, value in quantiles.items():
             reformatted_key = f"p{int(quantile * 100)}"
